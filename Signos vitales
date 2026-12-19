@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Práctica de Signos Vitales — Cargador Offline</title>
+<style>
+  :root {
+    --bg-grad: linear-gradient(135deg, #dff2fb 0%, #eef4f8 45%, #e2edf6 100%);
+    --glass: rgba(255, 255, 255, 0.72);
+    --glass-strong: rgba(255, 255, 255, 0.86);
+    --glass-soft: rgba(240, 248, 255, 0.65);
+    --border: rgba(148, 186, 214, 0.45);
+    --text: #1e2f3d;
+    --muted: #51687a;
+    --primary: #2a7fb8;
+    --primary-dark: #1d5d88;
+    --primary-soft: rgba(186, 224, 245, 0.48);
+    --celeste: #5bb3db;
+    --ok: #1f7a53;
+    --ok-bg: rgba(226, 247, 236, 0.88);
+    --bad: #b03a3a;
+    --bad-bg: rgba(253, 232, 232, 0.88);
+    --warn: #8c6216;
+    --warn-bg: rgba(254, 245, 224, 0.88);
+    --radius: 18px;
+    --shadow: 0 8px 28px rgba(34, 72, 102, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg-grad);
+    background-attachment: fixed;
+    color: var(--text);
+    line-height: 1.5;
+    position: relative;
+    overflow-x: hidden;
+  }
+  /* Subtle translucent ambient circles */
+  body::before, body::after {
+    content: "";
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    filter: blur(50px);
+    opacity: 0.45;
+  }
+  body::before {
+    width: 340px; height: 340px;
+    background: #8fd3f4;
+    top: -80px; left: -80px;
+  }
+  body::after {
+    width: 380px; height: 380px;
+    background: #b6d0e8;
+    bottom: -90px; right: -90px;
+  }
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 20px 16px 52px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    box-shadow: var(--shadow);
+  }
+  .brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 1.32rem;
+    color: var(--primary-dark);
+  }
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  button, .btn {
+    border: 1px solid var(--border);
+    background: var(--glass-strong);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+  button:hover { background: #ffffff; border-color: var(--celeste); }
+  button:active { transform: translateY(1px); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--celeste) 0%, var(--primary) 100%);
+    color: #fff;
+    border-color: rgba(255,255,255,0.35);
+    box-shadow: 0 4px 12px rgba(42, 127, 184, 0.25);
+  }
+  .btn-primary:hover {
+    background: linear-gradient(135deg, #49a4cf 0%, var(--primary-dark) 100%);
+    border-color: rgba(255,255,255,0.4);
+  }
+  .card {
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 22px;
+    margin-bottom: 16px;
+  }
+  /* Beating heart animation */
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    14% { transform: scale(1.16); }
+    28% { transform: scale(1); }
+    42% { transform: scale(1.12); }
+    56% { transform: scale(1); }
+  }
+  .heart-beat {
+    animation: heartbeat 1.4s ease-in-out infinite;
+    transform-origin: center;
+  }
+  .hero-icons {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .hero-icon-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    box-shadow: 0 2px 10px rgba(34, 72, 102, 0.05);
+  }
+  .upload-zone {
+    border: 2px dashed rgba(42, 127, 184, 0.45);
+    background: var(--primary-soft);
+    border-radius: var(--radius);
+    padding: 26px 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .upload-zone.dragover {
+    background: rgba(160, 214, 242, 0.58);
+    border-color: var(--primary);
+  }
+  .upload-zone h2 { margin: 0 0 6px; font-size: 1.12rem; color: var(--primary-dark); }
+  .upload-zone p { margin: 4px 0; color: var(--muted); font-size: 0.92rem; }
+  .pill-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .pill {
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.8rem;
+    color: var(--primary-dark);
+  }
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86rem;
+    color: var(--text);
+    background: var(--glass-strong);
+    resize: vertical;
+  }
+  .status {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    display: none;
+  }
+  .status.ok { display: block; background: var(--ok-bg); color: var(--ok); border: 1px solid #a8d9be; }
+  .status.err { display: block; background: var(--bad-bg); color: var(--bad); border: 1px solid #e6b4b4; }
+  .status.warn { display: block; background: var(--warn-bg); color: var(--warn); border: 1px solid #ecd5a2; }
+
+  .progress-bar {
+    height: 9px;
+    background: rgba(180, 205, 224, 0.42);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0 14px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--celeste), var(--primary));
+    width: 0%;
+    transition: width 0.25s;
+  }
+  .case-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .case-text {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--glass-soft);
+    border-left: 4px solid var(--primary);
+    border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 10px 0 16px;
+    font-size: 0.98rem;
+  }
+  .vitals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .vital-box {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 15px;
+    background: var(--glass-strong);
+    box-shadow: 0 3px 12px rgba(34, 72, 102, 0.05);
+  }
+  .vital-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .vital-label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .vital-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin: 6px 0 12px;
+  }
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .opt-btn {
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--glass-soft);
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  .opt-btn.selected {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    color: var(--primary-dark);
+    font-weight: 600;
+  }
+  .opt-btn.correct {
+    background: var(--ok-bg);
+    border-color: var(--ok);
+    color: var(--ok);
+    font-weight: 700;
+  }
+  .opt-btn.wrong {
+    background: var(--bad-bg);
+    border-color: var(--bad);
+    color: var(--bad);
+    font-weight: 700;
+  }
+  .feedback {
+    padding: 13px 16px;
+    border-radius: 12px;
+    margin-top: 10px;
+    font-size: 0.95rem;
+    display: none;
+    backdrop-filter: blur(8px);
+  }
+  .feedback.show { display: block; }
+  .feedback.ok { background: var(--ok-bg); border: 1px solid #9dd5b7; color: var(--ok); }
+  .feedback.bad { background: var(--bad-bg); border: 1px solid #e6b2b2; color: var(--bad); }
+
+  .nav-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .nav-dot {
+    padding: 6px 0;
+    font-size: 0.82rem;
+    text-align: center;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--glass-strong);
+    cursor: pointer;
+  }
+  .nav-dot.current { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(42,127,184,0.28); font-weight: 700; }
+  .nav-dot.done-ok { background: var(--ok-bg); border-color: #9ad1b7; color: var(--ok); }
+  .nav-dot.done-bad { background: var(--bad-bg); border-color: #e2a8a8; color: var(--bad); }
+
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .hidden { display: none !important; }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(25, 48, 68, 0.42);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .modal {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    max-width: 580px;
+    width: 100%;
+    padding: 22px;
+    box-shadow: 0 12px 36px rgba(20, 48, 72, 0.2);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    margin-top: 10px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+  }
+  th { background: var(--primary-soft); color: var(--primary-dark); }
+
+  /* Transición lenta y elegante entre pantallas */
+  .screen-fade {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .screen-fade.is-fading {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  /* Banner de propósito previo a la carga */
+  .purpose-banner {
+    background: linear-gradient(135deg, #0d47a1 0%, #1565c0 55%, #1976d2 100%);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 18px;
+    padding: 20px 22px;
+    margin-bottom: 18px;
+    box-shadow: 0 10px 28px rgba(13, 71, 161, 0.22);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .purpose-text {
+    flex: 1 1 420px;
+    font-family: Calibri, "Segoe UI", Arial, sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.5;
+    margin: 0;
+  }
+  .purpose-visuals {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .nurse-card {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    border-radius: 14px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    backdrop-filter: blur(6px);
+  }
+  .nurse-card span {
+    font-family: Calibri, "Segoe UI", Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+
+  /* Accesibilidad y foco visible */
+  button:focus-visible, .upload-zone:focus-visible, .opt-btn:focus-visible, .nav-dot:focus-visible, textarea:focus-visible {
+    outline: 3px solid #0d47a1;
+    outline-offset: 2px;
+  }
+  /* Modo bajo estímulo (pausa latido y reduce efectos) */
+  body.low-stim .heart-beat {
+    animation: none !important;
+  }
+  body.low-stim::before, body.low-stim::after {
+    display: none;
+  }
+  body.low-stim .card, body.low-stim header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #f5f9fc;
+  }
+  /* Ajustes del banner de propósito */
+  .purpose-banner {
+    padding: 22px 24px;
+  }
+  .purpose-text {
+    letter-spacing: 0.01em;
+  }
+  /* Jerarquía del valor vital */
+  .vital-value {
+    font-size: 1.62rem;
+    color: #0d3b66;
+    background: rgba(227, 242, 253, 0.55);
+    border-radius: 10px;
+    padding: 4px 10px;
+    display: inline-block;
+  }
+  /* Estados extra de navegación */
+  .nav-dot.answered {
+    background: rgba(186, 224, 245, 0.55);
+    border-color: var(--primary);
+    color: var(--primary-dark);
+    font-weight: 600;
+  }
+  /* Vista previa de carga */
+  .preview-box {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--glass-strong);
+  }
+  .preview-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .audit-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: rgba(21, 101, 192, 0.14);
+    color: #0d47a1;
+    border: 1px solid rgba(21, 101, 192, 0.3);
+  }
+  .feedback-details {
+    margin-top: 8px;
+    padding-left: 18px;
+    font-size: 0.9rem;
+  }
+  .feedback-details li {
+    margin-bottom: 3px;
+  }
+  .shortcut-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .screen-fade, .heart-beat, .progress-fill {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+
+
+  /* Tipografía tabular y estética refinada */
+  .vital-value, #caseCounter, #scoreCounter, .nav-dot, td:nth-child(2), td:nth-child(3), td:nth-child(4) {
+    font-variant-numeric: tabular-nums;
+  }
+  .card, header {
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  }
+  /* Escala de texto DUA */
+  body.font-lg { font-size: 1.12rem; }
+  body.font-xl { font-size: 1.24rem; }
+  /* Alto contraste DUA */
+  body.high-contrast {
+    --bg-grad: #0b1320;
+    --glass: #111c2e;
+    --glass-strong: #17263d;
+    --glass-soft: #132035;
+    --border: #7cb3e8;
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+    --primary: #5eb5ff;
+    --primary-dark: #93ccff;
+    --primary-soft: rgba(94, 181, 255, 0.22);
+    --ok: #6ee7b7;
+    --ok-bg: #0f3d2e;
+    --bad: #fca5a5;
+    --bad-bg: #45161a;
+    --warn: #fde68a;
+    --warn-bg: #3f310c;
+  }
+  body.high-contrast::before, body.high-contrast::after { display: none; }
+  /* Aviso inline accesible (sin alert nativo) */
+  .inline-alert {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    border: 1px solid currentColor;
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+  /* Señal visual equivalente al audio (discapacidad auditiva) */
+  .audio-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  /* Stepper predecible TEA */
+  .step-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .step-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--glass-soft);
+  }
+  .step-chip.active {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-weight: 700;
+    border-color: var(--primary);
+  }
+  /* Impresión limpia */
+  @media print {
+    body { background: #fff !important; color: #000 !important; }
+    body::before, body::after, .header-actions, .controls, .shortcut-hint, .nav-grid, #btnCopyReport, #btnReview, #btnRestartNew { display: none !important; }
+    .card, .purpose-banner { box-shadow: none !important; border: 1px solid #999 !important; }
+    .purpose-banner { background: #0d47a1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+
+
+  .feedback.trap {
+    background: var(--warn-bg);
+    border: 1px solid #d9a036;
+    color: var(--warn);
+  }
+  .nav-dot.done-trap {
+    background: var(--warn-bg);
+    border-color: #d9a036;
+    color: var(--warn);
+    font-weight: 700;
+  }
+
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand-wrap">
+      <!-- Monitor de signos vitales -->
+      <svg width="46" height="46" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect x="6" y="10" width="52" height="36" rx="6" fill="rgba(91,179,219,0.22)" stroke="#2a7fb8" stroke-width="2.5"/>
+        <rect x="12" y="16" width="40" height="24" rx="3" fill="#ffffff" fill-opacity="0.85"/>
+        <polyline points="14,29 22,29 26,21 30,36 34,24 38,29 50,29" stroke="#2a7fb8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="24" y="46" width="16" height="4" rx="2" fill="#2a7fb8"/>
+        <rect x="18" y="50" width="28" height="4" rx="2" fill="#5bb3db"/>
+      </svg>
+      <div class="brand">
+        <h1>Práctica Clínica: Signos Vitales (Offline)</h1>
+        <p>Carga tu planilla con FC, PA y Temperatura para practicar con casos aleatorios.</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btnLowStim" aria-pressed="false" title="Pausar animación y reducir efectos visuales">Bajo estímulo: OFF</button>
+      <button type="button" id="btnHighContrast" aria-pressed="false" title="Activar tema de alto contraste">Contraste: OFF</button>
+      <button type="button" id="btnFontSize" aria-label="Cambiar tamaño de letra">Letra: 100%</button>
+      <button type="button" id="btnMute" aria-pressed="false" title="Silenciar sonidos de retroalimentación">Audio: ON</button>
+      <button type="button" id="btnRef">Guía de referencia</button>
+      <button type="button" id="btnBackUpload" class="hidden">Cargar otro archivo</button>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: UPLOAD -->
+  <section id="uploadScreen" class="card screen-fade">
+    <div class="purpose-banner" role="region" aria-label="Propósito de la actividad">
+      <p class="purpose-text">
+        Propósito de la actividad: Interpretar los signos vitales de casos clínicos breves en una actividad HTML, reconociendo su significado básico en Cuidados Básicos de Enfermería en alumnos de segundo año de enfermería.
+      </p>
+      <div class="purpose-visuals" aria-hidden="true">
+        <div class="nurse-card">
+          <!-- Enfermero tomando signos vitales -->
+          <svg width="52" height="52" viewBox="0 0 64 64" fill="none">
+            <circle cx="24" cy="18" r="7" fill="#bbdefb" stroke="#ffffff" stroke-width="2"/>
+            <path d="M11 45c0-7.5 5.8-13 13-13s13 5.5 13 13v4H11v-4z" fill="#e3f2fd" stroke="#ffffff" stroke-width="2"/>
+            <path d="M21 32l3 7 3-7" stroke="#0d47a1" stroke-width="2"/>
+            <rect x="38" y="22" width="16" height="22" rx="3" fill="#ffffff" stroke="#90caf9" stroke-width="1.8"/>
+            <polyline points="40,33 44,33 46,28 48,38 50,33 52,33" stroke="#d32f2f" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Enfermero</span>
+        </div>
+        <div class="nurse-card">
+          <!-- Enfermera tomando signos vitales -->
+          <svg width="52" height="52" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="18" r="7" fill="#ffcdd2" stroke="#ffffff" stroke-width="2"/>
+            <path d="M23 14c2-4 7-6 12-5 3 1 5 3 6 6" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+            <path d="M18 46c0-7.8 6.2-13.5 14-13.5S46 38.2 46 46v4H18v-4z" fill="#ffffff" fill-opacity="0.92" stroke="#bbdefb" stroke-width="2"/>
+            <path d="M26 35c0 5 3 8 6 8s6-3 6-8" stroke="#1565c0" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="38" cy="35" r="2.5" fill="#d32f2f"/>
+          </svg>
+          <span>Enfermera</span>
+        </div>
+      </div>
+    </div>
+    <div class="step-strip" aria-label="Etapas de la actividad">
+      <span class="step-chip active">1. Propósito y carga</span>
+      <span class="step-chip">2. Práctica de casos</span>
+      <span class="step-chip">3. Resumen y pauta</span>
+    </div>
+    <div class="hero-icons" aria-hidden="true">
+      <div class="hero-icon-badge">
+        <!-- Corazón latiendo -->
+        <svg class="heart-beat" width="38" height="38" viewBox="0 0 64 64" fill="none">
+          <path d="M32 54s-20-12.6-20-26.5C12 19.6 18.2 14 25.2 14c3.9 0 6.8 2.2 6.8 2.2S34.9 14 38.8 14C45.8 14 52 19.6 52 27.5 52 41.4 32 54 32 54z" fill="rgba(229,57,53,0.28)" stroke="#d32f2f" stroke-width="2.6"/>
+          <polyline points="18,30 25,30 29,23 33,37 37,26 40,30 46,30" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>FC</span>
+      </div>
+      <div class="hero-icon-badge">
+        <!-- Fonendoscopio -->
+        <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
+          <path d="M18 12v14c0 8 6 14 14 14s14-6 14-14V12" stroke="#2a7fb8" stroke-width="2.8" stroke-linecap="round"/>
+          <circle cx="18" cy="12" r="3" fill="#5bb3db"/>
+          <circle cx="46" cy="12" r="3" fill="#5bb3db"/>
+          <path d="M32 40v6c0 5 4 8 9 8s9-4 9-9v-3" stroke="#1d5d88" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="50" cy="39" r="5" fill="rgba(91,179,219,0.4)" stroke="#2a7fb8" stroke-width="2.2"/>
+        </svg>
+        <span>PA</span>
+      </div>
+      <div class="hero-icon-badge">
+        <!-- Termómetro -->
+        <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
+          <path d="M26 12a6 6 0 1 1 12 0v24a12 12 0 1 1-12 0V12z" fill="rgba(229,57,53,0.16)" stroke="#d32f2f" stroke-width="2.5"/>
+          <circle cx="32" cy="46" r="6" fill="#e53935"/>
+          <line x1="32" y1="22" x2="32" y2="42" stroke="#e53935" stroke-width="3.8" stroke-linecap="round"/>
+          <line x1="40" y1="18" x2="45" y2="18" stroke="#5bb3db" stroke-width="2"/>
+          <line x1="40" y1="26" x2="45" y2="26" stroke="#5bb3db" stroke-width="2"/>
+        </svg>
+        <span>T°</span>
+      </div>
+      <div class="hero-icon-badge">
+        <!-- Saturómetro -->
+        <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
+          <rect x="16" y="14" width="32" height="38" rx="8" fill="rgba(91,179,219,0.22)" stroke="#2a7fb8" stroke-width="2.5"/>
+          <rect x="22" y="21" width="20" height="14" rx="3" fill="#ffffff"/>
+          <text x="32" y="31" text-anchor="middle" font-size="9" font-weight="bold" fill="#1d5d88">98%</text>
+          <circle cx="32" cy="43" r="3" fill="#5bb3db"/>
+        </svg>
+        <span>SpO₂</span>
+      </div>
+      <div class="hero-icon-badge">
+        <!-- Alumnos revisando tareas -->
+        <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
+          <circle cx="24" cy="20" r="7" fill="rgba(91,179,219,0.35)" stroke="#2a7fb8" stroke-width="2.2"/>
+          <path d="M12 42c0-7 5-12 12-12s12 5 12 12" fill="rgba(91,179,219,0.2)" stroke="#2a7fb8" stroke-width="2.2" stroke-linecap="round"/>
+          <rect x="34" y="26" width="18" height="22" rx="3" fill="#ffffff" stroke="#1d5d88" stroke-width="2"/>
+          <line x1="38" y1="33" x2="48" y2="33" stroke="#5bb3db" stroke-width="2" stroke-linecap="round"/>
+          <line x1="38" y1="39" x2="46" y2="39" stroke="#5bb3db" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Estudio</span>
+      </div>
+    </div>
+
+    <div id="dropZone" class="upload-zone" tabindex="0">
+      <h2>Selecciona o arrastra el archivo de datos</h2>
+      <p>Desde tu computador o celular, sin conexión a internet.</p>
+      <div class="pill-list">
+        <span class="pill">Excel (.xlsx)</span>
+        <span class="pill">CSV (.csv)</span>
+        <span class="pill">Word (.docx)</span>
+        <span class="pill">Bloc de notas (.txt)</span>
+        <span class="pill">PDF (.pdf)</span>
+      </div>
+      <div style="margin-top:14px;">
+        <button type="button" class="btn-primary" id="btnChooseFile">Elegir archivo</button>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.tsv,.txt,.docx,.pdf,.md" class="hidden" />
+    </div>
+
+    <div id="uploadStatus" class="status"></div>
+    <div id="previewBox" class="preview-box hidden" aria-live="polite">
+      <div class="preview-header">
+        <div>
+          <strong style="color:var(--primary-dark);">Vista previa de carga</strong>
+          <span id="previewStats" style="margin-left:8px; font-size:0.88rem; color:var(--muted);"></span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btnCancelPreview">Limpiar</button>
+          <button type="button" class="btn-primary" id="btnConfirmStart">Iniciar práctica (máx. 10 casos)</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>#</th><th>FC</th><th>PA</th><th>T°</th></tr>
+          </thead>
+          <tbody id="previewTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <details style="margin-top:16px;">
+      <summary style="cursor:pointer; font-weight:600; color:var(--primary-dark);">
+        ¿No se leyó tu archivo o quieres pegar los datos manualmente?
+      </summary>
+      <p style="font-size:0.88rem; color:var(--muted); margin:8px 0;">
+        Pega filas con las 3 columnas (<strong>Frecuencia cardiaca, Presión arterial, Temperatura</strong>) separadas por tabulación, punto y coma (;) o coma (,).
+      </p>
+      <textarea id="pasteArea" placeholder="Ejemplo:
+84	118/76	36,5
+112	146/94	37,8
+54	82/56	36,2"></textarea>
+      <div style="margin-top:8px;">
+        <button type="button" class="btn-primary" id="btnParsePaste">Generar casos desde texto</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- SCREEN 2: QUIZ -->
+  <section id="quizScreen" class="hidden screen-fade">
+    <div class="card">
+      <div class="case-meta">
+        <span id="caseCounter">Caso 1 de 10</span>
+        <span id="scoreCounter">Aciertos completos: 0</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+
+      <div class="case-text">
+        <!-- Alumno revisando ficha clínica -->
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" style="flex-shrink:0;" aria-hidden="true">
+          <rect x="14" y="8" width="36" height="48" rx="5" fill="#ffffff" stroke="#2a7fb8" stroke-width="2.4"/>
+          <rect x="24" y="5" width="16" height="7" rx="3" fill="#5bb3db"/>
+          <line x1="22" y1="22" x2="42" y2="22" stroke="#5bb3db" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="22" y1="31" x2="42" y2="31" stroke="#5bb3db" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="22" y1="40" x2="34" y2="40" stroke="#5bb3db" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <div id="caseVignette"></div>
+      </div>
+
+      <div class="vitals-grid" id="vitalsGrid"></div>
+      <div id="inlineAlert" class="inline-alert hidden" role="alert" aria-live="assertive"></div>
+      <div class="feedback" id="feedbackBox" aria-live="polite"></div>
+
+      <div class="controls">
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btnPrev">← Anterior</button>
+          <button type="button" id="btnNext">Siguiente →</button>
+        </div>
+        <button type="button" class="btn-primary" id="btnCheck">Verificar respuesta</button>
+      </div>
+      <div class="shortcut-hint">Atajos: ← / → para cambiar de caso · Enter para verificar respuesta.</div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:0.9rem; font-weight:600; color:var(--primary-dark);">Navegación rápida</div>
+      <div class="nav-grid" id="navGrid"></div>
+      <div style="margin-top:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <button type="button" id="btnShuffle">Mezclar casos</button>
+        <button type="button" class="btn-primary" id="btnFinish">Ver resumen final</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: SUMMARY -->
+  <section id="summaryScreen" class="hidden card screen-fade">
+    <h2 style="margin-top:0; color:var(--primary-dark);">Resumen final</h2>
+    <p id="summaryText" style="font-size:1rem;"></p>
+    <div class="vitals-grid" id="summaryCards"></div>
+    <div id="answersSection" style="margin-top:18px;">
+      <h3 style="margin:0 0 8px; color:var(--primary-dark);">Respuestas y pauta de referencia (al cierre)</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Caso</th><th>FC</th><th>PA</th><th>T°</th><th>Respuesta esperada</th><th>Tu respuesta</th></tr>
+          </thead>
+          <tbody id="answersTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn-primary" id="btnCopyReport">Copiar reporte</button>
+      <button type="button" id="btnPrintReport">Imprimir / PDF</button>
+      <button type="button" id="btnReview">Volver a revisar casos</button>
+      <button type="button" id="btnRestartNew">Cargar otro archivo</button>
+      <span id="copyStatus" style="align-self:center; font-size:0.88rem; color:var(--ok);"></span>
+    </div>
+  </section>
+</div>
+
+<!-- REFERENCE MODAL -->
+<div id="refModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0; color:var(--primary-dark);">Guía de Valores de Referencia</h3>
+      <button type="button" id="btnCloseRef">Cerrar</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Signo vital</th><th>Clasificación</th><th>Rango</th></tr>
+      </thead>
+      <tbody>
+        <tr><td rowspan="3"><strong>Frecuencia cardiaca</strong></td><td>Bradicardia</td><td>Bajo 60 lpm</td></tr>
+        <tr><td>Normocárdico</td><td>60 – 100 lpm</td></tr>
+        <tr><td>Taquicardia</td><td>Sobre 100 lpm</td></tr>
+        <tr><td rowspan="3"><strong>Presión arterial</strong></td><td>Hipotenso</td><td>Bajo 89 sistólica y bajo 60 diastólica</td></tr>
+        <tr><td>Normotenso</td><td>89 – 120 sistólica / 60 – 80 diastólica</td></tr>
+        <tr><td>Hipertenso</td><td>Sobre 130 sistólica y sobre 80 diastólica</td></tr>
+        <tr><td rowspan="3"><strong>Temperatura</strong></td><td>Afebril</td><td>36,0° – 37,0°C</td></tr>
+        <tr><td>Subfebril</td><td>37,1° – 37,4°C</td></tr>
+        <tr><td>Febril</td><td>37,5° – 40,0°C</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ========== SONIDOS OFFLINE (Web Audio API) ==========
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+let isMuted = false;
+function playCorrectSound() {
+  if (isMuted) return;
+  try {
+    const ctx = getAudioCtx();
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 chime
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      gain.gain.setValueAtTime(0.001, now + i * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.09 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.3);
+    });
+  } catch (e) {}
+}
+function playWrongSound() {
+  if (isMuted) return;
+  try {
+    const ctx = getAudioCtx();
+    const now = ctx.currentTime;
+    const freqs = [240, 190];
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, now + i * 0.14);
+      gain.gain.setValueAtTime(0.001, now + i * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.14 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.14);
+      osc.stop(now + i * 0.14 + 0.2);
+    });
+  } catch (e) {}
+}
+
+// ========== ICONOS POR SIGNO VITAL ==========
+const VITAL_SVGS = {
+  FC: `<svg class="heart-beat" width="28" height="28" viewBox="0 0 64 64" fill="none"><path d="M32 54s-20-12.6-20-26.5C12 19.6 18.2 14 25.2 14c3.9 0 6.8 2.2 6.8 2.2S34.9 14 38.8 14C45.8 14 52 19.6 52 27.5 52 41.4 32 54 32 54z" fill="rgba(229,57,53,0.78)" stroke="#b71c1c" stroke-width="2.6"/></svg>`,
+  PA: `<svg width="28" height="28" viewBox="0 0 64 64" fill="none"><path d="M18 12v14c0 8 6 14 14 14s14-6 14-14V12" stroke="#2a7fb8" stroke-width="3" stroke-linecap="round"/><path d="M32 40v6c0 5 4 8 9 8s9-4 9-9v-3" stroke="#1d5d88" stroke-width="2.8" stroke-linecap="round"/><circle cx="50" cy="39" r="5" fill="rgba(91,179,219,0.45)" stroke="#2a7fb8" stroke-width="2.4"/></svg>`,
+  T:  `<svg width="28" height="28" viewBox="0 0 64 64" fill="none"><path d="M26 12a6 6 0 1 1 12 0v24a12 12 0 1 1-12 0V12z" fill="rgba(229,57,53,0.18)" stroke="#d32f2f" stroke-width="2.6"/><circle cx="32" cy="46" r="6" fill="#e53935"/><line x1="32" y1="22" x2="32" y2="42" stroke="#e53935" stroke-width="4" stroke-linecap="round"/></svg>`
+};
+
+// ========== CLASIFICACIÓN ==========
+function classifyFC(fc) {
+  if (fc < 60) return "Bradicardia";
+  if (fc <= 100) return "Normocárdico";
+  return "Taquicardia";
+}
+function classifyPA(sys, dia) {
+  if (sys < 89 && dia < 60) return "Hipotenso";
+  if (sys > 130 && dia > 80) return "Hipertenso";
+  return "Normotenso";
+}
+function classifyTemp(t) {
+  if (t <= 37.0) return "Afebril";
+  if (t <= 37.4) return "Subfebril";
+  return "Febril";
+}
+
+const TEMPLATES = [
+  "Paciente de {age} años consulta en CESFAM para control de salud. Al ingreso se registran los siguientes signos vitales:",
+  "Usuario de {age} años en sala de observación por malestar general. Enfermería realiza control de parámetros:",
+  "Paciente de {age} años acude a SAPU tras sentir decaimiento durante la mañana. Al examen se pesquisa:",
+  "Persona de {age} años en atención primaria para evaluación clínica de rutina. Los valores obtenidos son:",
+  "Paciente de {age} años ingresa acompañado por familiar para control programado. Sus signos vitales marcan:",
+  "Usuario de {age} años en box de procedimiento ambulatorio refiere leves molestias. Resultados del control:"
+];
+function buildVignette() {
+  const tpl = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)];
+  const age = Math.floor(Math.random() * 62) + 18;
+  return tpl.replace("{age}", age);
+}
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+let cases = [];
+let currentIdx = 0;
+
+// ========== LECTOR OFFLINE DE ARCHIVOS ==========
+async function unzipEntries(arrayBuffer) {
+  const view = new DataView(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd === -1) throw new Error("El archivo no parece ser un ZIP/Office válido.");
+  const cdCount = view.getUint16(eocd + 10, true);
+  let cdOffset = view.getUint32(eocd + 16, true);
+  const decoder = new TextDecoder("utf-8");
+  const files = {};
+  for (let i = 0; i < cdCount; i++) {
+    if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+    const method = view.getUint16(cdOffset + 10, true);
+    const compSize = view.getUint32(cdOffset + 20, true);
+    const nameLen = view.getUint16(cdOffset + 28, true);
+    const extraLen = view.getUint16(cdOffset + 30, true);
+    const commentLen = view.getUint16(cdOffset + 32, true);
+    const localOffset = view.getUint32(cdOffset + 42, true);
+    const name = decoder.decode(bytes.slice(cdOffset + 46, cdOffset + 46 + nameLen));
+    cdOffset += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith("/")) continue;
+    const lNameLen = view.getUint16(localOffset + 26, true);
+    const lExtraLen = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    files[name] = { method, compData: bytes.slice(dataStart, dataStart + compSize) };
+  }
+  return files;
+}
+async function readZipText(entry) {
+  if (!entry) return "";
+  if (entry.method === 0) return new TextDecoder("utf-8").decode(entry.compData);
+  if (entry.method === 8) {
+    if (typeof DecompressionStream === "undefined") {
+      throw new Error("Tu navegador no soporta descompresión local. Exporta como CSV o pega la tabla.");
+    }
+    const ds = new DecompressionStream("deflate-raw");
+    const stream = new Blob([entry.compData]).stream().pipeThrough(ds);
+    return await new Response(stream).text();
+  }
+  throw new Error("Método de compresión no soportado.");
+}
+async function parseXlsx(buffer) {
+  const entries = await unzipEntries(buffer);
+  const sharedStrings = [];
+  if (entries["xl/sharedStrings.xml"]) {
+    const ssXml = await readZipText(entries["xl/sharedStrings.xml"]);
+    const doc = new DOMParser().parseFromString(ssXml, "application/xml");
+    doc.querySelectorAll("si").forEach(si => {
+      let txt = "";
+      si.querySelectorAll("t").forEach(t => txt += t.textContent);
+      sharedStrings.push(txt);
+    });
+  }
+  const sheetKey = Object.keys(entries).find(k => k === "xl/worksheets/sheet1.xml")
+    || Object.keys(entries).find(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k));
+  if (!sheetKey) throw new Error("No se encontró ninguna hoja en el Excel.");
+  const sheetXml = await readZipText(entries[sheetKey]);
+  const doc = new DOMParser().parseFromString(sheetXml, "application/xml");
+  const rows = [];
+  doc.querySelectorAll("sheetData > row").forEach(row => {
+    const cells = [];
+    row.querySelectorAll("c").forEach(c => {
+      const ref = c.getAttribute("r") || "";
+      const colLetters = ref.replace(/[0-9]/g, "");
+      let colIdx = 0;
+      for (let i = 0; i < colLetters.length; i++) colIdx = colIdx * 26 + (colLetters.charCodeAt(i) - 64);
+      colIdx = colIdx > 0 ? colIdx - 1 : cells.length;
+      const t = c.getAttribute("t");
+      let val = "";
+      if (t === "s") {
+        const v = c.querySelector("v");
+        val = v ? (sharedStrings[parseInt(v.textContent, 10)] || "") : "";
+      } else if (t === "inlineStr") {
+        c.querySelectorAll("t").forEach(tn => val += tn.textContent);
+      } else {
+        const v = c.querySelector("v");
+        val = v ? v.textContent : "";
+      }
+      cells[colIdx] = val;
+    });
+    if (cells.some(x => (x || "").toString().trim() !== "")) rows.push(cells.map(x => (x || "").toString().trim()));
+  });
+  return rows;
+}
+async function parseDocx(buffer) {
+  const entries = await unzipEntries(buffer);
+  if (!entries["word/document.xml"]) throw new Error("No se encontró texto en el archivo Word.");
+  const xml = await readZipText(entries["word/document.xml"]);
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const lines = [];
+  doc.querySelectorAll("tr").forEach(tr => {
+    const cells = [];
+    tr.querySelectorAll("tc").forEach(tc => {
+      let t = "";
+      tc.querySelectorAll("t").forEach(n => t += n.textContent);
+      cells.push(t.trim());
+    });
+    if (cells.length >= 3) lines.push(cells);
+  });
+  if (lines.length >= 2) return lines;
+  const paras = [];
+  doc.querySelectorAll("p").forEach(p => {
+    let t = "";
+    p.querySelectorAll("t").forEach(n => t += n.textContent);
+    if (t.trim()) paras.push(t.trim());
+  });
+  return parsePlainTextToRows(paras.join("\n"));
+}
+function parsePdfBestEffort(buffer) {
+  const raw = new TextDecoder("latin1").decode(new Uint8Array(buffer));
+  const matches = raw.match(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g) || [];
+  const text = matches.map(m => m.slice(1, -1).replace(/\\([()\\])/g, "$1")).join(" ");
+  return extractCasesFromFreeText(text);
+}
+function parsePlainTextToRows(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const rows = [];
+  for (const line of lines) {
+    let parts;
+    if (line.includes("\t")) parts = line.split("\t");
+    else if (line.includes(";")) parts = line.split(";");
+    else if (line.split(",").length >= 3 && !/,\d\s*$/.test(line)) parts = line.split(",");
+    else parts = line.split(/\s{2,}/);
+    if (parts.length >= 3) rows.push(parts.map(p => p.trim()));
+  }
+  return rows;
+}
+function detectTrapCase(line, fc, sys, dia, temp) {
+  const reasons = [];
+  if (/\b(trampa|error|err[oó]neo|inv[aá]lido|falso|imposible)\b/i.test(line)) {
+    reasons.push("Marcado explícitamente como caso trampa en la planilla");
+  }
+  if (fc < 30 || fc > 220) {
+    reasons.push(`FC fuera de rango fisiológico (${fc} lpm)`);
+  }
+  if (sys <= dia) {
+    reasons.push(`PA invertida o imposible (${sys}/${dia} mmHg: sistólica ≤ diastólica)`);
+  } else if (sys < 40 || sys > 260 || dia < 20 || dia > 160) {
+    reasons.push(`PA fuera de rango fisiológico (${sys}/${dia} mmHg)`);
+  }
+  if (temp < 32.0 || temp > 43.0) {
+    reasons.push(`Temperatura fuera de rango fisiológico (${temp.toFixed(1).replace(".", ",")} °C)`);
+  }
+  return { isTrap: reasons.length > 0, trapReasons: reasons };
+}
+
+function rowsToVitalCases(rows) {
+  const parsed = [];
+  for (const r of rows) {
+    const line = r.join(" ");
+    const paMatch = line.match(/\b(\d{1,3})\s*\/\s*(\d{1,3})\b/);
+    if (!paMatch) continue;
+    const sys = parseInt(paMatch[1], 10);
+    const dia = parseInt(paMatch[2], 10);
+
+    const tempMatch = line.match(/\b(\d{1,2})[.,](\d)\b/);
+    let temp = tempMatch ? parseFloat(tempMatch[1] + "." + tempMatch[2]) : NaN;
+    if (isNaN(temp)) {
+      const strippedForTemp = line.replace(paMatch[0], " ");
+      const intTemp = strippedForTemp.match(/\b(2[0-9]|3[0-9]|4[0-9]|5[0-9])\b/);
+      if (intTemp) temp = parseFloat(intTemp[1]);
+    }
+    if (isNaN(temp)) continue;
+
+    const stripped = line.replace(paMatch[0], " ").replace(tempMatch ? tempMatch[0] : "", " ");
+    const nums = (stripped.match(/\b\d{1,3}\b/g) || []).map(n => parseInt(n, 10)).filter(n => n >= 0 && n <= 350);
+    if (!nums.length) continue;
+    const fc = nums[0];
+
+    const trap = detectTrapCase(line, fc, sys, dia, temp);
+
+    parsed.push({
+      fc, sys, dia,
+      pa: `${sys}/${dia}`,
+      temp,
+      tempStr: temp.toFixed(1).replace(".", ","),
+      correctFC: classifyFC(fc),
+      correctPA: classifyPA(sys, dia),
+      correctT: classifyTemp(temp),
+      isTrap: trap.isTrap,
+      trapReasons: trap.trapReasons,
+      vignette: buildVignette(),
+      userFC: null, userPA: null, userT: null, checked: false
+    });
+  }
+  return parsed;
+}
+function extractCasesFromFreeText(text) {
+  const paMatches = [...text.matchAll(/\b(\d{2,3})\s*\/\s*(\d{2,3})\b/g)];
+  const tempMatches = [...text.matchAll(/\b(3[4-9]|4[0-2])[.,](\d)\b/g)];
+  if (!paMatches.length || !tempMatches.length) return [];
+  const rows = [];
+  const n = Math.min(paMatches.length, tempMatches.length);
+  for (let i = 0; i < n; i++) {
+    const start = Math.max(0, paMatches[i].index - 20);
+    const before = text.slice(start, paMatches[i].index);
+    const nums = (before.match(/\b\d{2,3}\b/g) || []).map(Number).filter(x => x >= 30 && x <= 220);
+    if (!nums.length) continue;
+    rows.push([String(nums[nums.length - 1]), paMatches[i][0], tempMatches[i][0]]);
+  }
+  return rows;
+}
+
+// ========== UI ==========
+const uploadScreen = document.getElementById("uploadScreen");
+const quizScreen = document.getElementById("quizScreen");
+const summaryScreen = document.getElementById("summaryScreen");
+const uploadStatus = document.getElementById("uploadStatus");
+const btnBackUpload = document.getElementById("btnBackUpload");
+
+function showStatus(msg, type = "ok") {
+  uploadStatus.className = "status " + type;
+  uploadStatus.textContent = msg;
+}
+function transitionScreens(fromEl, toEl, onAfterShow) {
+  if (!fromEl || fromEl.classList.contains("hidden")) {
+    toEl.classList.add("is-fading");
+    toEl.classList.remove("hidden");
+    requestAnimationFrame(() => requestAnimationFrame(() => toEl.classList.remove("is-fading")));
+    if (onAfterShow) onAfterShow();
+    return;
+  }
+  fromEl.classList.add("is-fading");
+  setTimeout(() => {
+    fromEl.classList.add("hidden");
+    fromEl.classList.remove("is-fading");
+    toEl.classList.add("is-fading");
+    toEl.classList.remove("hidden");
+    if (onAfterShow) onAfterShow();
+    requestAnimationFrame(() => requestAnimationFrame(() => toEl.classList.remove("is-fading")));
+  }, 450);
+}
+
+let pendingParsedCases = [];
+function renderPreview(parsedCases, sourceName, discardedCount) {
+  pendingParsedCases = parsedCases;
+  const box = document.getElementById("previewBox");
+  const tbody = document.getElementById("previewTbody");
+  const trapCount = parsedCases.filter(c => c.isTrap).length;
+  const shownTraps = Math.min(3, trapCount);
+  document.getElementById("previewStats").textContent =
+    `${sourceName}: ${parsedCases.length} filas válidas (${trapCount} trampa detectada(s); se incluirán ${shownTraps} de forma obligatoria)` +
+    (discardedCount ? ` · ${discardedCount} descartadas` : "");
+  tbody.innerHTML = "";
+  parsedCases.slice(0, 10).forEach((c, idx) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td>${c.fc} lpm</td>
+      <td>${c.pa} mmHg</td>
+      <td>${c.tempStr} °C</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  box.classList.remove("hidden");
+}
+
+function startQuiz(parsedCases) {
+  if (!parsedCases.length) {
+    showStatus("No se pudieron detectar filas con los 3 signos vitales (FC, PA, Temperatura). Revisa el formato o pega la tabla en el cuadro inferior.", "err");
+    return;
+  }
+  const traps = shuffle(parsedCases.filter(c => c.isTrap));
+  const regulars = shuffle(parsedCases.filter(c => !c.isTrap));
+  const selectedTraps = traps.slice(0, Math.min(3, traps.length));
+  const remainingSlots = Math.max(0, 10 - selectedTraps.length);
+  cases = shuffle([...selectedTraps, ...regulars.slice(0, remainingSlots)]);
+  currentIdx = 0;
+  document.getElementById("previewBox").classList.add("hidden");
+  btnBackUpload.classList.remove("hidden");
+  summaryScreen.classList.add("hidden");
+  transitionScreens(uploadScreen, quizScreen, renderCase);
+}
+async function handleFile(file) {
+  if (!file) return;
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  try {
+    showStatus(`Leyendo "${file.name}"...`, "warn");
+    let rows = [];
+    if (ext === "xlsx") rows = await parseXlsx(await file.arrayBuffer());
+    else if (ext === "docx") rows = await parseDocx(await file.arrayBuffer());
+    else if (ext === "pdf") {
+      rows = parsePdfBestEffort(await file.arrayBuffer());
+      if (!rows.length) {
+        showStatus("Este PDF está comprimido o escaneado. Por favor copia la tabla y pégala en el cuadro manual debajo.", "warn");
+        return;
+      }
+    } else rows = parsePlainTextToRows(await file.text());
+    const parsed = rowsToVitalCases(rows);
+    if (!parsed.length) {
+      showStatus(`Se leyó "${file.name}", pero no se encontraron valores válidos de FC, PA y Temperatura.`, "err");
+      return;
+    }
+    const discarded = Math.max(0, rows.length - parsed.length);
+    showStatus(`Archivo listo para revisión previa.`, "ok");
+    renderPreview(parsed, file.name, discarded);
+  } catch (err) {
+    showStatus("No se pudo leer el archivo: " + err.message, "err");
+  }
+}
+
+document.getElementById("btnChooseFile").addEventListener("click", (e) => {
+  e.stopPropagation();
+  document.getElementById("fileInput").click();
+});
+document.getElementById("dropZone").addEventListener("click", () => {
+  document.getElementById("fileInput").click();
+});
+document.getElementById("fileInput").addEventListener("change", (e) => handleFile(e.target.files[0]));
+
+const dz = document.getElementById("dropZone");
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("dragover"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+dz.addEventListener("drop", e => {
+  e.preventDefault();
+  dz.classList.remove("dragover");
+  handleFile(e.dataTransfer.files[0]);
+});
+document.getElementById("btnParsePaste").addEventListener("click", () => {
+  const rows = parsePlainTextToRows(document.getElementById("pasteArea").value);
+  const parsed = rowsToVitalCases(rows);
+  if (!parsed.length) {
+    startQuiz([]);
+    return;
+  }
+  showStatus("Texto procesado. Revisa la vista previa antes de iniciar.", "ok");
+  renderPreview(parsed, "Texto pegado", Math.max(0, rows.length - parsed.length));
+});
+document.getElementById("btnConfirmStart").addEventListener("click", () => startQuiz(pendingParsedCases));
+document.getElementById("btnCancelPreview").addEventListener("click", () => {
+  pendingParsedCases = [];
+  document.getElementById("previewBox").classList.add("hidden");
+  uploadStatus.className = "status";
+});
+
+function renderCase() {
+  const c = cases[currentIdx];
+  document.getElementById("caseCounter").textContent = `Caso ${currentIdx + 1} de ${cases.length}`;
+  const fullOk = cases.filter(x => x.checked && x.userFC === x.correctFC && x.userPA === x.correctPA && x.userT === x.correctT).length;
+  document.getElementById("scoreCounter").textContent = `Aciertos completos: ${fullOk}`;
+  document.getElementById("progressFill").style.width = `${((currentIdx + 1) / cases.length) * 100}%`;
+  document.getElementById("caseVignette").textContent = c.vignette;
+
+  const grid = document.getElementById("vitalsGrid");
+  grid.innerHTML = "";
+  const defs = [
+    { key: "FC", label: "Frecuencia Cardiaca", value: `${c.fc} lpm`, opts: ["Bradicardia", "Normocárdico", "Taquicardia"], user: c.userFC, correct: c.correctFC },
+    { key: "PA", label: "Presión Arterial", value: `${c.pa} mmHg`, opts: ["Hipotenso", "Normotenso", "Hipertenso"], user: c.userPA, correct: c.correctPA },
+    { key: "T",  label: "Temperatura", value: `${c.tempStr} °C`, opts: ["Afebril", "Subfebril", "Febril"], user: c.userT, correct: c.correctT }
+  ];
+
+  defs.forEach(d => {
+    const box = document.createElement("div");
+    box.className = "vital-box";
+    box.innerHTML = `<div class="vital-header"><span class="vital-label">${d.label}</span>${VITAL_SVGS[d.key]}</div><div class="vital-value">${d.value}</div>`;
+    const optDiv = document.createElement("div");
+    optDiv.className = "options";
+    d.opts.forEach(o => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "opt-btn";
+      let prefix = "";
+      if (c.checked && !c.isTrap) {
+        if (o === d.correct) prefix = "✓ ";
+        else if (d.user === o) prefix = "✕ ";
+      } else if (d.user === o) {
+        prefix = c.isTrap && c.checked ? "⚠ " : "• ";
+      }
+      btn.textContent = prefix + o;
+      if (d.user === o) btn.classList.add("selected");
+      if (c.checked && !c.isTrap) {
+        if (o === d.correct) btn.classList.add("correct");
+        else if (d.user === o) btn.classList.add("wrong");
+      }
+      btn.addEventListener("click", () => {
+        if (c.checked) return;
+        c["user" + d.key] = o;
+        renderCase();
+      });
+      optDiv.appendChild(btn);
+    });
+    box.appendChild(optDiv);
+    grid.appendChild(box);
+  });
+
+  const fb = document.getElementById("feedbackBox");
+  if (c.checked && c.isTrap) {
+    fb.className = "feedback show trap";
+    fb.innerHTML = `
+      <div class="audio-cue">⚠ Señal visual: Pregunta trampa con valores erróneos</div>
+      <strong>Esta pregunta no tenía opción correcta, está hecha para corroborar si eres capaz de identificar el error de los signos</strong>
+      <ul class="feedback-details">
+        ${c.trapReasons.map(r => `<li>${r}</li>`).join("")}
+      </ul>
+    `;
+  } else if (c.checked) {
+    const fcOk = c.userFC === c.correctFC;
+    const paOk = c.userPA === c.correctPA;
+    const tOk = c.userT === c.correctT;
+    const ok = fcOk && paOk && tOk;
+    fb.className = "feedback show " + (ok ? "ok" : "bad");
+    fb.innerHTML = `
+      <div class="audio-cue">${ok ? "✓ Señal visual: Acierto" : "✕ Señal visual: Revisión requerida"}</div>
+      <strong>${ok ? "¡Felicidades, la respuesta es correcta!" : "Incorrecto, revisa los parámetros con la guía de referencia:"}</strong>
+      <ul class="feedback-details">
+        <li>FC (${c.fc} lpm): ${fcOk ? "Correcto" : `Esperado ${c.correctFC} (<60 Bradicardia, 60–100 Normocárdico, >100 Taquicardia)`}</li>
+        <li>PA (${c.pa} mmHg): ${paOk ? "Correcto" : `Esperado ${c.correctPA} (<89/<60 Hipotenso, >130/>80 Hipertenso)`}</li>
+        <li>T° (${c.tempStr} °C): ${tOk ? "Correcto" : `Esperado ${c.correctT} (≤37,0 Afebril, 37,1–37,4 Subfebril, ≥37,5 Febril)`}</li>
+      </ul>
+    `;
+  } else {
+    fb.className = "feedback";
+    fb.textContent = "";
+  }
+
+  document.getElementById("btnPrev").disabled = currentIdx === 0;
+  document.getElementById("btnNext").disabled = currentIdx === cases.length - 1;
+  renderNav();
+}
+
+function renderNav() {
+  const nav = document.getElementById("navGrid");
+  nav.innerHTML = "";
+  cases.forEach((c, i) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "nav-dot";
+    dot.textContent = i + 1;
+    if (i === currentIdx) dot.classList.add("current");
+    if (c.checked) {
+      if (c.isTrap) dot.classList.add("done-trap");
+      else {
+        const ok = c.userFC === c.correctFC && c.userPA === c.correctPA && c.userT === c.correctT;
+        dot.classList.add(ok ? "done-ok" : "done-bad");
+      }
+    } else if (c.userFC || c.userPA || c.userT) {
+      dot.classList.add("answered");
+    }
+    dot.addEventListener("click", () => { currentIdx = i; renderCase(); });
+    nav.appendChild(dot);
+  });
+}
+
+document.getElementById("btnCheck").addEventListener("click", () => {
+  const c = cases[currentIdx];
+  const alertEl = document.getElementById("inlineAlert");
+  if (!c.userFC || !c.userPA || !c.userT) {
+    alertEl.textContent = "Selecciona una opción para FC, PA y Temperatura antes de verificar.";
+    alertEl.classList.remove("hidden");
+    return;
+  }
+  alertEl.classList.add("hidden");
+  c.checked = true;
+  if (!c.isTrap) {
+    const ok = c.userFC === c.correctFC && c.userPA === c.correctPA && c.userT === c.correctT;
+    if (ok) playCorrectSound();
+    else playWrongSound();
+  }
+  renderCase();
+});
+document.getElementById("btnPrev").addEventListener("click", () => { if (currentIdx > 0) { currentIdx--; renderCase(); } });
+document.getElementById("btnNext").addEventListener("click", () => { if (currentIdx < cases.length - 1) { currentIdx++; renderCase(); } });
+document.getElementById("btnShuffle").addEventListener("click", () => {
+  cases = shuffle(cases);
+  currentIdx = 0;
+  renderCase();
+});
+
+function showSummary() {
+  const total = cases.length;
+  const fcOk = cases.filter(c => c.checked && c.userFC === c.correctFC).length;
+  const paOk = cases.filter(c => c.checked && c.userPA === c.correctPA).length;
+  const tOk = cases.filter(c => c.checked && c.userT === c.correctT).length;
+  const allOk = cases.filter(c => c.checked && c.userFC === c.correctFC && c.userPA === c.correctPA && c.userT === c.correctT).length;
+  document.getElementById("summaryText").textContent = `Completaste ${cases.filter(c => c.checked).length} de ${total} casos. Casos con los 3 signos correctos: ${allOk}/${total}.`;
+  document.getElementById("summaryCards").innerHTML = `
+    <div class="vital-box"><div class="vital-label">Frecuencia Cardiaca</div><div class="vital-value">${fcOk} / ${total}</div></div>
+    <div class="vital-box"><div class="vital-label">Presión Arterial</div><div class="vital-value">${paOk} / ${total}</div></div>
+    <div class="vital-box"><div class="vital-label">Temperatura</div><div class="vital-value">${tOk} / ${total}</div></div>
+  `;
+  const ansBody = document.getElementById("answersTbody");
+  ansBody.innerHTML = "";
+  cases.forEach((c, i) => {
+    const tr = document.createElement("tr");
+    const expected = c.isTrap ? "⚠ Pregunta trampa (valores erróneos)" : `${c.correctFC} · ${c.correctPA} · ${c.correctT}`;
+    const userAns = `${c.userFC || "-"} · ${c.userPA || "-"} · ${c.userT || "-"}`;
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td>${c.fc} lpm</td>
+      <td>${c.pa} mmHg</td>
+      <td>${c.tempStr} °C</td>
+      <td><span class="audit-badge">${expected}</span></td>
+      <td>${userAns}</td>
+    `;
+    ansBody.appendChild(tr);
+  });
+  transitionScreens(quizScreen, summaryScreen);
+}
+
+document.getElementById("btnFinish").addEventListener("click", showSummary);
+document.getElementById("btnReview").addEventListener("click", () => {
+  transitionScreens(summaryScreen, quizScreen, renderCase);
+});
+
+function backToUpload() {
+  const active = !summaryScreen.classList.contains("hidden") ? summaryScreen : quizScreen;
+  btnBackUpload.classList.add("hidden");
+  uploadStatus.className = "status";
+  document.getElementById("fileInput").value = "";
+  transitionScreens(active, uploadScreen);
+}
+btnBackUpload.addEventListener("click", backToUpload);
+document.getElementById("btnRestartNew").addEventListener("click", backToUpload);
+
+const refModal = document.getElementById("refModal");
+document.getElementById("btnRef").addEventListener("click", () => refModal.classList.remove("hidden"));
+document.getElementById("btnCloseRef").addEventListener("click", () => refModal.classList.add("hidden"));
+refModal.addEventListener("click", e => { if (e.target === refModal) refModal.classList.add("hidden"); });
+
+// Controles de accesibilidad y reporte
+const btnLowStim = document.getElementById("btnLowStim");
+btnLowStim.addEventListener("click", () => {
+  const active = document.body.classList.toggle("low-stim");
+  btnLowStim.setAttribute("aria-pressed", String(active));
+  btnLowStim.textContent = active ? "Bajo estímulo: ON" : "Bajo estímulo: OFF";
+});
+const btnMute = document.getElementById("btnMute");
+btnMute.addEventListener("click", () => {
+  isMuted = !isMuted;
+  btnMute.setAttribute("aria-pressed", String(isMuted));
+  btnMute.textContent = isMuted ? "Audio: OFF" : "Audio: ON";
+});
+document.getElementById("btnCopyReport").addEventListener("click", async () => {
+  const total = cases.length;
+  const checked = cases.filter(c => c.checked).length;
+  const allOk = cases.filter(c => c.checked && c.userFC === c.correctFC && c.userPA === c.correctPA && c.userT === c.correctT).length;
+  const lines = [
+    "Reporte — Práctica de Signos Vitales (2° año Enfermería)",
+    `Casos verificados: ${checked}/${total} | Aciertos completos: ${allOk}/${total}`,
+    ...cases.map((c, i) => `Caso ${i+1}: FC ${c.fc} (${c.userFC||"-"}/${c.correctFC}) | PA ${c.pa} (${c.userPA||"-"}/${c.correctPA}) | T° ${c.tempStr} (${c.userT||"-"}/${c.correctT})`)
+  ];
+  try {
+    await navigator.clipboard.writeText(lines.join("\n"));
+    document.getElementById("copyStatus").textContent = "Reporte copiado.";
+  } catch (e) {
+    document.getElementById("copyStatus").textContent = "No se pudo copiar automáticamente.";
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (quizScreen.classList.contains("hidden")) return;
+  if (e.key === "ArrowLeft" && currentIdx > 0) { currentIdx--; renderCase(); }
+  else if (e.key === "ArrowRight" && currentIdx < cases.length - 1) { currentIdx++; renderCase(); }
+  else if (e.key === "Enter" && document.activeElement.tagName !== "BUTTON") {
+    document.getElementById("btnCheck").click();
+  }
+});
+
+
+const btnHighContrast = document.getElementById("btnHighContrast");
+btnHighContrast.addEventListener("click", () => {
+  const active = document.body.classList.toggle("high-contrast");
+  btnHighContrast.setAttribute("aria-pressed", String(active));
+  btnHighContrast.textContent = active ? "Contraste: ON" : "Contraste: OFF";
+});
+const btnFontSize = document.getElementById("btnFontSize");
+const fontLevels = [
+  { cls: "", label: "Letra: 100%" },
+  { cls: "font-lg", label: "Letra: 115%" },
+  { cls: "font-xl", label: "Letra: 125%" }
+];
+let fontIdx = 0;
+btnFontSize.addEventListener("click", () => {
+  fontIdx = (fontIdx + 1) % fontLevels.length;
+  document.body.classList.remove("font-lg", "font-xl");
+  if (fontLevels[fontIdx].cls) document.body.classList.add(fontLevels[fontIdx].cls);
+  btnFontSize.textContent = fontLevels[fontIdx].label;
+});
+document.getElementById("btnPrintReport").addEventListener("click", () => window.print());
+
+</script>
+</body>
+</html>
